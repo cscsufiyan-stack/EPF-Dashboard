@@ -1,0 +1,3740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPF Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    
+    <style>
+        :root {
+            --primary: #1a4f8c;
+            --primary-light: #e7f0ff;
+            --secondary: #8b3fc7;
+            --success: #2b8a3e;
+            --warning: #e67700;
+            --danger: #c92a2a; 
+            --gray-100: #f8f9fa;
+            --gray-200: #e9ecef;
+            --gray-300: #dee2e6;
+            --gray-600: #6c757d;
+            --gray-800: #343a40;
+        }
+        
+        body {
+            background: #f4f6f9;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 240px;
+            height: 100vh;
+            background: white;
+            border-right: 1px solid var(--gray-300);
+            position: fixed;
+            padding: 20px 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+            z-index: 100;
+            overflow-y: auto;
+        }
+        
+        .sidebar-header {
+            padding: 0 15px 15px;
+            border-bottom: 1px solid var(--gray-300);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .sidebar-header h4 {
+            color: var(--primary);
+            font-weight: 600;
+            margin: 0;
+            margin-left: 10px;
+        }
+        
+        .sidebar a {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            color: var(--gray-800);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        
+        .sidebar a i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .content {
+            margin-left: 260px;
+            padding: 30px;
+            min-height: 100vh;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            border-bottom: 1px solid var(--gray-300);
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .header h3 {
+            color: var(--gray-800);
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .card-box {
+            padding: 25px;
+            border-radius: 12px;
+            font-size: 32px;
+            font-weight: 700;
+            text-align: center;
+            background: #fff;
+            color: var(--primary);
+            border: 1px solid var(--gray-300);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            height: 100%;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .card-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--primary);
+        }
+        
+        .card-box.card-uan::before { background: var(--primary); }
+        .card-box.card-aadhaar::before { background: var(--secondary); }
+        .card-box.card-recycle::before { background: var(--success); }
+        .card-box.card-pending::before { background: var(--warning); }
+        
+        .card-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card-title {
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0.75;
+            margin-top: 8px;
+        }
+        
+        .card-change {
+            font-size: 12px;
+            margin-top: 5px;
+            font-weight: 500;
+        }
+        
+        .positive { color: var(--success); }
+        .negative { color: var(--danger); }
+        .neutral { color: var(--gray-600); }
+        
+        .card-uan { color: var(--primary); }
+        .card-aadhaar { color: var(--secondary); }
+        .card-recycle { color: var(--success); }
+        .card-pending { color: var(--warning); }
+        
+        .stats-row { margin-bottom: 30px; }
+        
+        .recent-activity {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            margin-top: 20px;
+            height: 100%;
+        }
+        
+        .activity-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--gray-200);
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        
+        .activity-item:hover {
+            background-color: var(--gray-100);
+            border-radius: 6px;
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+        
+        .activity-item:last-child { border-bottom: none; }
+        
+        .activity-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+        }
+        
+        .activity-uan { background: var(--primary-light); color: var(--primary); }
+        .activity-aadhaar { background: #f3e8fd; color: var(--secondary); }
+        .activity-recycle { background: #e6f4ea; color: var(--success); }
+        
+        .user-profile {
+            display: flex;
+            align-items: center;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+            font-weight: 600;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            color: var(--gray-600);
+            font-size: 12px;
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            padding: 0 15px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--gray-800);
+        }
+        
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+        
+        .btn-action {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 12px 15px;
+            border-radius: 8px;
+            font-weight: 500;
+            text-align: left;
+            transition: all 0.2s;
+            cursor: pointer;
+            border: 1px solid transparent;
+            width: 100%;
+        }
+        
+        .btn-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-action i {
+            margin-right: 10px;
+            font-size: 16px;
+        }
+        
+        .date-time {
+            font-size: 14px;
+            color: var(--gray-600);
+            text-align: right;
+        }
+        
+        .system-status {
+            background: var(--gray-100);
+            padding: 15px;
+            border-radius: 8px;
+        }
+        
+        .modal-content {
+            border-radius: 12px;
+            border: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .modal-header {
+            background: var(--primary);
+            color: white;
+            border-radius: 12px 12px 0 0;
+            border-bottom: none;
+            padding: 15px 20px;
+        }
+        
+        .modal-footer { border-top: 1px solid var(--gray-300); }
+        
+        .form-section {
+            background: var(--gray-100);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .form-section-title {
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--primary);
+            border-bottom: 1px solid var(--gray-300);
+            padding-bottom: 8px;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+        }
+        
+        .notification.show { transform: translateX(0); }
+        .notification.success { border-left: 4px solid var(--success); }
+        .notification.info { border-left: 4px solid var(--primary); }
+        .notification.warning { border-left: 4px solid var(--warning); }
+        
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+        
+        .search-box {
+            position: relative;
+            margin-bottom: 15px;
+        }
+        
+        .search-box input {
+            padding-left: 40px;
+        }
+        
+        .search-box i {
+            position: absolute;
+            left: 15px;
+            top: 12px;
+            color: var(--gray-600);
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-online { background-color: var(--success); }
+        .status-warning { background-color: var(--warning); }
+        .status-offline { background-color: var(--danger); }
+        
+        .form-control.is-valid, .was-validated .form-control:valid {
+            border-color: var(--success);
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3e%3cpath fill='%232b8a3e' d='M2.3 6.73.6 4.53c-.4-1.04.46-1.4 1.1-.8l1.1 1.4 3.4-3.8c.6-.63 1.6-.27 1.2.7l-4 4.6c-.43.5-.8.4-1.1.1z'/%3e%3c/svg%3e");
+        }
+        
+        .form-control.is-invalid, .was-validated .form-control:invalid {
+            border-color: var(--danger);
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23c92a2a'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath d='m5.8 3.6.4.4.4-.4'/%3e%3cpath d='M6 7v1'/%3e%3c/svg%3e");
+        }
+        
+        .page-content {
+            display: none;
+        }
+        
+        .page-content.active {
+            display: block;
+        }
+
+        .bulk-actions {
+            background: var(--gray-100);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid var(--gray-300);
+        }
+
+        .checkbox-cell {
+            width: 40px;
+            text-align: center;
+        }
+
+        .selected-count {
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        .page-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .page-logo {
+            width: 40px;
+            height: 40px;
+            margin-right: 15px;
+        }
+        
+        .customer-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .form-group-spaced {
+            margin-bottom: 20px;
+        }
+        
+        .form-divider {
+            grid-column: 1 / -1;
+            height: 1px;
+            background-color: var(--gray-300);
+            margin: 20px 0;
+        }
+
+        .password-field {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-field .form-control {
+            padding-right: 40px;
+        }
+
+        .password-field .password-toggle-btn {
+            position: absolute;
+            right: 5px;
+            border: none;
+            background: none;
+            padding: 4px 8px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--gray-600);
+            cursor: pointer;
+        }
+
+        .page-icon {
+            width: 50px;
+            height: 50px;
+            margin-right: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+        }
+
+        .dashboard-icon { background: var(--primary-light); color: var(--primary); }
+        .uan-icon { background: #e7f0ff; color: #1a4f8c; }
+        .aadhaar-icon { background: #f3e8fd; color: #8b3fc7; }
+        .recycle-icon { background: #e6f4ea; color: #2b8a3e; }
+        .bulk-icon { background: #fff3cd; color: #e67700; }
+        
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: #e7f0ff;
+        }
+        
+        .upload-area i {
+            font-size: 48px;
+            color: var(--primary);
+            margin-bottom: 15px;
+        }
+        
+        .upload-area h4 {
+            color: var(--gray-800);
+            margin-bottom: 10px;
+        }
+        
+        .upload-area p {
+            color: var(--gray-600);
+            margin-bottom: 0;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-preview {
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .file-info {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid var(--gray-300);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons .btn {
+            font-size: 12px;
+            padding: 4px 8px;
+        }
+
+        /* Header Time Styles */
+        .header-time {
+            font-size: 14px;
+            color: var(--gray-600);
+            background: var(--gray-100);
+            padding: 8px 15px;
+            border-radius: 6px;
+            border: 1px solid var(--gray-300);
+            font-weight: 500;
+        }
+
+        .header-time i {
+            margin-right: 5px;
+            color: var(--primary);
+        }
+
+        /* Analytics Chart Styles */
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .analytics-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .analytics-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: var(--gray-100);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--gray-600);
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 70px;
+                overflow: hidden;
+            }
+            
+            .sidebar-header h4,
+            .sidebar span:not(.fa),
+            .footer { display: none; }
+            
+            .sidebar a { justify-content: center; }
+            .sidebar a i { margin-right: 0; }
+            
+            .content {
+                margin-left: 90px;
+                padding: 20px 15px;
+            }
+            
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .header-actions {
+                margin-top: 15px;
+                width: 100%;
+            }
+            
+            .user-profile { width: 100%; }
+            
+            .chart-container {
+                height: 200px;
+            }
+            
+            .customer-form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .header-time {
+                margin-top: 10px;
+                width: 100%;
+                text-align: center;
+            }
+
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .analytics-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Validation message styles */
+        .validation-message {
+            display: none;
+            font-size: 0.875em;
+            margin-top: 0.25rem;
+            color: var(--danger);
+        }
+
+        .validation-message.show {
+            display: block;
+        }
+
+        /* Real-time validation styles */
+        .real-time-validation {
+            font-size: 0.875em;
+            margin-top: 0.25rem;
+            display: none;
+        }
+
+        .real-time-validation.show {
+            display: block;
+        }
+
+        .real-time-validation.valid {
+            color: var(--success);
+        }
+
+        .real-time-validation.invalid {
+            color: var(--danger);
+        }
+
+        /* Real-time validation icons */
+        .validation-icon {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .validation-icon.valid {
+            color: var(--success);
+        }
+
+        .validation-icon.invalid {
+            color: var(--danger);
+        }
+
+        /* Input field with validation icon */
+        .input-with-validation {
+            position: relative;
+        }
+
+        .input-with-validation .form-control {
+            padding-right: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification" id="notification">
+        <i class="fas fa-check-circle text-success"></i>
+        <span id="notification-text">Dashboard loaded successfully!</span>
+    </div>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <svg class="logo" width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19 3H5C3.89543 3 3 3.89543 3 5V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V5C21 3.89543 20.1046 3 19 3Z" stroke="#1a4f8c" stroke-width="2"/>
+                <path d="M7 7H17" stroke="#1a4f8c" stroke-width="2" stroke-linecap="round"/>
+                <path d="M7 12H17" stroke="#1a4f8c" stroke-width="2" stroke-linecap="round"/>
+                <path d="M7 17H13" stroke="#1a4f8c" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <h4>EPF Portal</h4>
+        </div>
+        <a href="#" class="active" id="dashboard-link" data-page="dashboard">
+            <i class="fas fa-home"></i>
+            <span>Dashboard</span>
+        </a>
+        <a href="#" id="uan-search-link" data-page="uan-search">
+            <i class="fas fa-search"></i>
+            <span>UAN Search</span>
+        </a>
+        <a href="#" id="aadhaar-search-link" data-page="aadhaar-search">
+            <i class="fas fa-id-card"></i>
+            <span>Aadhaar Search</span>
+        </a>
+        <a href="#" id="recycle-bin-link" data-page="recycle-bin">
+            <i class="fas fa-trash-alt"></i>
+            <span>Recycle Bin</span>
+        </a>
+        <a href="#" id="all-uan-link" data-page="all-uan">
+            <i class="fas fa-users"></i>
+            <span>All UAN Customers</span>
+        </a>
+        <a href="#" id="all-aadhaar-link" data-page="all-aadhaar">
+            <i class="fas fa-user-friends"></i>
+            <span>All Aadhaar Customers</span>
+        </a>
+        <a href="#" id="import-uan-link" data-page="import-uan">
+            <i class="fas fa-file-import"></i>
+            <span>Import UAN Customers</span>
+        </a>
+        <a href="#" id="import-aadhaar-link" data-page="import-aadhaar">
+            <i class="fas fa-file-upload"></i>
+            <span>Import Aadhaar Customers</span>
+        </a>
+
+        <div class="footer">
+            <div>Powered by MOHD SUFIYAN</div>
+            <div>Version 1913</div>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- Dashboard Page -->
+        <div class="page-content active" id="dashboard-page">
+            <div class="page-header">
+                <div class="page-icon dashboard-icon">
+                    <i class="fas fa-home fa-lg"></i>
+                </div>
+                <div>
+                    <h3>EPF Dashboard</h3>
+                    <p class="text-muted mb-0">Welcome back! Here's an overview of your customer data and recent activities.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row stats-row">
+                <div class="col-md-3 mb-4">
+                    <div class="card-box card-uan" id="uan-customers-card">
+                        <span id="total-uan-count">0</span>
+                        <div class="card-title">Total UAN Customers</div>
+                        <div class="card-change positive">
+                            <i class="fas fa-arrow-up"></i> <span id="uan-change-text">0% from last month</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-4">
+                    <div class="card-box card-aadhaar" id="aadhaar-customers-card">
+                        <span id="total-aadhaar-count">0</span>
+                        <div class="card-title">Total Aadhaar Customers</div>
+                        <div class="card-change positive">
+                            <i class="fas fa-arrow-up"></i> <span id="aadhaar-change-text">0 new this week</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-4">
+                    <div class="card-box card-recycle" id="recycle-bin-card">
+                        <span id="total-recycle-count">0</span>
+                        <div class="card-title">Items in Recycle Bin</div>
+                        <div class="card-change neutral">
+                            <i class="fas fa-minus"></i> No changes
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-4">
+                    <div class="card-box card-pending" id="pending-verifications-card">
+                        <span id="total-pending-count">0</span>
+                        <div class="card-title">Pending Verifications</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="recent-activity">
+                        <h5 class="section-title">System Analytics</h5>
+                        
+                        <!-- Analytics Grid -->
+                        <div class="analytics-grid">
+                            <div class="analytics-card">
+                                <h6 class="section-title">Customer Growth Trend</h6>
+                                <div class="chart-container">
+                                    <canvas id="growthChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="analytics-card">
+                                <h6 class="section-title">Performance Metrics</h6>
+                                <div class="analytics-stats">
+                                    <div class="stat-item">
+                                        <div class="stat-value" id="avg-uan-customers">0</div>
+                                        <div class="stat-label">Avg UAN per Day</div>
+                                    </div>
+                                    <div class="stat-item">
+                                        <div class="stat-value" id="avg-aadhaar-customers">0</div>
+                                        <div class="stat-label">Avg Aadhaar per Day</div>
+                                    </div>
+                                    <div class="stat-item">
+                                        <div class="stat-value" id="completion-rate">0%</div>
+                                        <div class="stat-label">Completion Rate</div>
+                                    </div>
+                                    <div class="stat-item">
+                                        <div class="stat-value" id="data-accuracy">98.5%</div>
+                                        <div class="stat-label">Data Accuracy</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Additional Analytics -->
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <div class="analytics-card">
+                                    <h6 class="section-title">Customer Distribution</h6>
+                                    <div class="chart-container">
+                                        <canvas id="distributionChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="analytics-card">
+                                    <h6 class="section-title">Monthly Performance</h6>
+                                    <div class="chart-container">
+                                        <canvas id="performanceChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="recent-activity">
+                        <h5 class="section-title">Quick Actions</h5>
+                        <div class="quick-actions mt-3">
+                            <button class="btn btn-primary btn-action" id="add-customer-btn">
+                                <i class="fas fa-plus"></i> Add New Customer
+                            </button>
+                            <button class="btn btn-outline-primary btn-action" id="bulk-upload-btn">
+                                <i class="fas fa-file-import"></i> Bulk Upload
+                            </button>
+                            <button class="btn btn-outline-secondary btn-action" id="export-data-btn">
+                                <i class="fas fa-download"></i> Export Data
+                            </button>
+                            <button class="btn btn-outline-success btn-action" id="generate-report-btn">
+                                <i class="fas fa-chart-bar"></i> Generate Report
+                            </button>
+                        </div>
+                        
+                        <h5 class="section-title mt-4">System Status</h5>
+                        <div class="system-status mt-3">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span><span class="status-indicator status-online"></span>UAN Database</span>
+                                <span class="badge bg-success">Online</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span><span class="status-indicator status-online"></span>Aadhaar API</span>
+                                <span class="badge bg-success">Online</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span><span class="status-indicator status-warning"></span>Backup System</span>
+                                <span class="badge bg-warning">Scheduled</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>Last Backup</span>
+                                <span class="text-muted">Oct 27, 2025</span>
+                            </div>
+                        </div>
+                        
+                        <h5 class="section-title mt-4">Recent Activity</h5>
+                        <div class="mt-3">
+                            <div class="activity-item">
+                                <div class="activity-icon activity-uan">
+                                    <i class="fas fa-user-plus"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-medium">New UAN Customer Added</div>
+                                    <small class="text-muted">2 minutes ago</small>
+                                </div>
+                            </div>
+                            <div class="activity-item">
+                                <div class="activity-icon activity-aadhaar">
+                                    <i class="fas fa-id-card"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-medium">Aadhaar Record Updated</div>
+                                    <small class="text-muted">15 minutes ago</small>
+                                </div>
+                            </div>
+                            <div class="activity-item">
+                                <div class="activity-icon activity-recycle">
+                                    <i class="fas fa-trash-restore"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-medium">Item Restored from Bin</div>
+                                    <small class="text-muted">1 hour ago</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- All UAN Customers Page -->
+        <div class="page-content" id="all-uan-page">
+            <div class="page-header">
+                <div class="page-icon uan-icon">
+                    <i class="fas fa-users fa-lg"></i>
+                </div>
+                <div>
+                    <h3>All UAN Customers</h3>
+                    <p class="text-muted mb-0">View and manage all UAN customers.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-uan">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="section-title">UAN Customer List</h5>
+                            <div>
+                                <button class="btn btn-primary" id="add-uan-customer-btn">
+                                    <i class="fas fa-plus"></i> Add UAN Customer
+                                </button>
+                                <button class="btn btn-danger" id="delete-all-uan-btn">
+                                    <i class="fas fa-trash"></i> Delete All
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Bulk Actions Section -->
+                        <div class="bulk-actions" id="uan-bulk-actions" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="selected-count" id="uan-selected-count">0</span> customers selected
+                                </div>
+                                <div>
+                                    <button class="btn btn-danger btn-sm" id="delete-selected-uan">
+                                        <i class="fas fa-trash"></i> Delete Selected
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mt-3">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th class="checkbox-cell">
+                                            <input type="checkbox" id="select-all-uan">
+                                        </th>
+                                        <th>UAN Number</th>
+                                        <th>Name</th>
+                                        <th>Father's Name</th>
+                                        <th>Mobile</th>
+                                        <th>Password</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="all-uan-customers">
+                                    <!-- UAN customers will be dynamically added here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- UAN Search Page -->
+        <div class="page-content" id="uan-search-page">
+            <div class="page-header">
+                <div class="page-icon uan-icon">
+                    <i class="fas fa-search fa-lg"></i>
+                </div>
+                <div>
+                    <h3>UAN Search</h3>
+                    <p class="text-muted mb-0">Search and manage UAN customer records.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-search">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <h5 class="section-title">Search UAN Records</h5>
+                        <div class="row mt-3">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by UAN Number</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="uan-number-search" placeholder="Enter UAN number" maxlength="12">
+                                        <button class="btn btn-primary" type="button" id="search-uan-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by Mobile</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="uan-mobile-search" placeholder="Enter mobile number">
+                                        <button class="btn btn-primary" type="button" id="search-mobile-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by Name</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="uan-name-search" placeholder="Enter customer name">
+                                        <button class="btn btn-primary" type="button" id="search-name-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <h5 class="section-title">Search Results</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>UAN Number</th>
+                                            <th>Name</th>
+                                            <th>Mobile</th>
+                                            <th>Password</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="uan-search-results">
+                                        <!-- UAN search results will be dynamically added here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aadhaar Search Page -->
+        <div class="page-content" id="aadhaar-search-page">
+            <div class="page-header">
+                <div class="page-icon aadhaar-icon">
+                    <i class="fas fa-id-card fa-lg"></i>
+                </div>
+                <div>
+                    <h3>Aadhaar Search</h3>
+                    <p class="text-muted mb-0">Search and manage Aadhaar customer records.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-aadhaar-search">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <h5 class="section-title">Search Aadhaar Records</h5>
+                        <div class="row mt-3">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by Aadhaar Number</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="aadhaar-number-search" placeholder="Enter Aadhaar number">
+                                        <button class="btn btn-primary" type="button" id="search-aadhaar-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by Name</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="aadhaar-name-search" placeholder="Enter customer name">
+                                        <button class="btn btn-primary" type="button" id="search-aadhaar-name-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Search by Mobile</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="aadhaar-mobile-search" placeholder="Enter mobile number">
+                                        <button class="btn btn-primary" type="button" id="search-aadhaar-mobile-btn">Search</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <h5 class="section-title">Search Results</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Aadhaar Number</th>
+                                            <th>Name</th>
+                                            <th>Mobile</th>
+                                            <th>Bank</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="aadhaar-search-results">
+                                        <!-- Aadhaar search results will be dynamically added here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recycle Bin Page -->
+        <div class="page-content" id="recycle-bin-page">
+            <div class="page-header">
+                <div class="page-icon recycle-icon">
+                    <i class="fas fa-trash-alt fa-lg"></i>
+                </div>
+                <div>
+                    <h3>Recycle Bin</h3>
+                    <p class="text-muted mb-0">Manage deleted items and restore if needed.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-recycle">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="section-title">Deleted Items</h5>
+                            <div>
+                                <button class="btn btn-danger" id="empty-recycle-bin-btn">
+                                    <i class="fas fa-trash"></i> Empty Recycle Bin
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Bulk Actions Section -->
+                        <div class="bulk-actions" id="recycle-bulk-actions" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="selected-count" id="recycle-selected-count">0</span> items selected
+                                </div>
+                                <div>
+                                    <button class="btn btn-success btn-sm" id="restore-selected-recycle">
+                                        <i class="fas fa-undo"></i> Restore Selected
+                                    </button>
+                                    <button class="btn btn-danger btn-sm" id="delete-selected-recycle">
+                                        <i class="fas fa-trash"></i> Delete Selected
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info mt-3">
+                            <i class="fas fa-info-circle"></i> Items in the recycle bin will be permanently deleted after 30 days.
+                        </div>
+                        
+                        <div class="mt-3">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th class="checkbox-cell">
+                                                <input type="checkbox" id="select-all-recycle">
+                                            </th>
+                                            <th>Item Name</th>
+                                            <th>Type</th>
+                                            <th>Deleted Date</th>
+                                            <th>Deleted By</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recycle-bin-items">
+                                        <!-- Recycle bin items will be dynamically added here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- All Aadhaar Customers Page -->
+        <div class="page-content" id="all-aadhaar-page">
+            <div class="page-header">
+                <div class="page-icon aadhaar-icon">
+                    <i class="fas fa-user-friends fa-lg"></i>
+                </div>
+                <div>
+                    <h3>All Aadhaar Customers</h3>
+                    <p class="text-muted mb-0">View and manage all Aadhaar customers.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-aadhaar">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="section-title">Aadhaar Customer List</h5>
+                            <div>
+                                <button class="btn btn-primary" id="add-aadhaar-customer-btn">
+                                    <i class="fas fa-plus"></i> Add Aadhaar Customer
+                                </button>
+                                <button class="btn btn-danger" id="delete-all-aadhaar-btn">
+                                    <i class="fas fa-trash"></i> Delete All
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Bulk Actions Section -->
+                        <div class="bulk-actions" id="aadhaar-bulk-actions" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="selected-count" id="aadhaar-selected-count">0</span> customers selected
+                                </div>
+                                <div>
+                                    <button class="btn btn-danger btn-sm" id="delete-selected-aadhaar">
+                                        <i class="fas fa-trash"></i> Delete Selected
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mt-3">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th class="checkbox-cell">
+                                            <input type="checkbox" id="select-all-aadhaar">
+                                        </th>
+                                        <th>Aadhaar Number</th>
+                                        <th>Name</th>
+                                        <th>Father's Name</th>
+                                        <th>Mobile</th>
+                                        <th>Bank</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="all-aadhaar-customers">
+                                    <!-- Aadhaar customers will be dynamically added here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Import UAN Customers Page -->
+        <div class="page-content" id="import-uan-page">
+            <div class="page-header">
+                <div class="page-icon bulk-icon">
+                    <i class="fas fa-file-import fa-lg"></i>
+                </div>
+                <div>
+                    <h3>Import UAN Customers</h3>
+                    <p class="text-muted mb-0">Upload multiple UAN records at once.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-import-uan">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <h5 class="section-title">Import UAN Customers</h5>
+                        
+                        <div class="upload-area" id="uan-upload-area">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <h4>Click to upload file or drag and drop</h4>
+                            <p>Supported formats: CSV, XLSX, XLS</p>
+                            <input type="file" class="file-input" id="uan-file-input" accept=".csv,.xlsx,.xls">
+                        </div>
+
+                        <div class="upload-preview" id="uan-upload-preview">
+                            <div class="file-info">
+                                <h6><i class="fas fa-file-excel text-success"></i> <span id="uan-file-name">filename.xlsx</span></h6>
+                                <p class="mb-0 text-muted" id="uan-file-size">File size: 0 KB</p>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button class="btn btn-secondary" id="uan-cancel-btn">Cancel</button>
+                            <button class="btn btn-primary" id="uan-import-btn">Import Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Import Aadhaar Customers Page -->
+        <div class="page-content" id="import-aadhaar-page">
+            <div class="page-header">
+                <div class="page-icon bulk-icon">
+                    <i class="fas fa-file-upload fa-lg"></i>
+                </div>
+                <div>
+                    <h3>Import Aadhaar Customers</h3>
+                    <p class="text-muted mb-0">Upload multiple Aadhaar records at once.</p>
+                </div>
+                <div class="header-time ms-auto">
+                    <i class="fas fa-clock"></i>
+                    <span id="current-time-import-aadhaar">Loading...</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="recent-activity">
+                        <h5 class="section-title">Import Aadhaar Customers</h5>
+                        
+                        <div class="upload-area" id="aadhaar-upload-area">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <h4>Click to upload file or drag and drop</h4>
+                            <p>Supported formats: CSV, XLSX, XLS</p>
+                            <input type="file" class="file-input" id="aadhaar-file-input" accept=".csv,.xlsx,.xls">
+                        </div>
+
+                        <div class="upload-preview" id="aadhaar-upload-preview">
+                            <div class="file-info">
+                                <h6><i class="fas fa-file-excel text-success"></i> <span id="aadhaar-file-name">filename.xlsx</span></h6>
+                                <p class="mb-0 text-muted" id="aadhaar-file-size">File size: 0 KB</p>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button class="btn btn-secondary" id="aadhaar-cancel-btn">Cancel</button>
+                            <button class="btn btn-primary" id="aadhaar-import-btn">Import Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Customer Modal -->
+    <div class="modal fade" id="addCustomerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="customerModalTitle">Add New Customer</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Customer Type</label>
+                        <div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="customerType" id="uanType" value="uan" checked>
+                                <label class="form-check-label" for="uanType">UAN Customer</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="customerType" id="aadhaarType" value="aadhaar">
+                                <label class="form-check-label" for="aadhaarType">Aadhaar Customer</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- UAN Customer Form -->
+                    <div id="uanForm">
+                        <h6 class="form-section-title mb-3">UAN Customer Details</h6>
+                        <div class="customer-form-grid">
+                            <div class="form-group-spaced">
+                                <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="uanName" placeholder="Enter full name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced">
+                                <label class="form-label">Father's Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="uanFatherName" placeholder="Enter father's name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="uanMobile" placeholder="Enter mobile number" maxlength="10" oninput="validateMobileNumber(this)">
+                                <div class="validation-icon" id="uanMobileIcon"></div>
+                                <div class="real-time-validation" id="uanMobileValidation">
+                                    Mobile number should not start with 1, 2, 3, 4, or 5.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">UAN Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="uanNumber" placeholder="Enter UAN number" maxlength="12" oninput="validateUanNumber(this)">
+                                <div class="validation-icon" id="uanNumberIcon"></div>
+                                <div class="real-time-validation" id="uanNumberValidation">
+                                    UAN number should start with 10.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced password-field">
+                                <label class="form-label">Password <span class="text-danger">*</span></label>
+                                <input type="password" class="form-control" id="uanPassword" placeholder="Set password">
+                                <button type="button" class="password-toggle" id="uanPasswordToggle">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Aadhaar Customer Form -->
+                    <div id="aadhaarForm" style="display: none;">
+                        <h6 class="form-section-title mb-3">Aadhaar Customer Details</h6>
+                        <div class="customer-form-grid">
+                            <div class="form-group-spaced">
+                                <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="aadhaarName" placeholder="Enter full name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced">
+                                <label class="form-label">Father's Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="aadhaarFatherName" placeholder="Enter father's name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Aadhaar Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="aadhaarNumber" placeholder="1234 5678 9012" maxlength="14" oninput="formatAadhaarNumber(this)">
+                                <div class="validation-icon" id="aadhaarNumberIcon"></div>
+                                <div class="real-time-validation" id="aadhaarNumberValidation">
+                                    This Aadhaar number already exists.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="aadhaarMobile" placeholder="Enter mobile number" maxlength="10" oninput="validateMobileNumber(this)">
+                                <div class="validation-icon" id="aadhaarMobileIcon"></div>
+                                <div class="real-time-validation" id="aadhaarMobileValidation">
+                                    Mobile number should not start with 1, 2, 3, 4, or 5.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-divider"></div>
+                        <div class="form-group-spaced">
+                            <label class="form-label">Bank Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="aadhaarBank" placeholder="Enter bank name">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="saveCustomerBtn">Save Customer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Customer Modal -->
+    <div class="modal fade" id="editCustomerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editCustomerModalTitle">Edit Customer</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editCustomerId">
+                    <input type="hidden" id="editCustomerType">
+                    
+                    <!-- UAN Customer Edit Form -->
+                    <div id="uanEditForm">
+                        <h6 class="form-section-title mb-3">UAN Customer Details</h6>
+                        <div class="customer-form-grid">
+                            <div class="form-group-spaced">
+                                <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editUanName" placeholder="Enter full name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced">
+                                <label class="form-label">Father's Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editUanFatherName" placeholder="Enter father's name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editUanMobile" placeholder="Enter mobile number" maxlength="10" oninput="validateMobileNumber(this)">
+                                <div class="validation-icon" id="editUanMobileIcon"></div>
+                                <div class="real-time-validation" id="editUanMobileValidation">
+                                    Mobile number should not start with 1, 2, 3, 4, or 5.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">UAN Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editUanNumber" placeholder="Enter UAN number" maxlength="12" oninput="validateUanNumber(this)">
+                                <div class="validation-icon" id="editUanNumberIcon"></div>
+                                <div class="real-time-validation" id="editUanNumberValidation">
+                                    UAN number should start with 10.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced password-field">
+                                <label class="form-label">Password <span class="text-danger">*</span></label>
+                                <input type="password" class="form-control" id="editUanPassword" placeholder="Set password">
+                                <button type="button" class="password-toggle" id="editUanPasswordToggle">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Aadhaar Customer Edit Form -->
+                    <div id="aadhaarEditForm" style="display: none;">
+                        <h6 class="form-section-title mb-3">Aadhaar Customer Details</h6>
+                        <div class="customer-form-grid">
+                            <div class="form-group-spaced">
+                                <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editAadhaarName" placeholder="Enter full name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced">
+                                <label class="form-label">Father's Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editAadhaarFatherName" placeholder="Enter father's name" 
+                                       oninput="this.value = this.value.toUpperCase().replace(/[^A-Z\s]/g, '')"
+                                       onkeypress="return onlyLetters(event)">
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Aadhaar Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editAadhaarNumber" placeholder="1234 5678 9012" maxlength="14" oninput="formatAadhaarNumber(this)">
+                                <div class="validation-icon" id="editAadhaarNumberIcon"></div>
+                                <div class="real-time-validation" id="editAadhaarNumberValidation">
+                                    This Aadhaar number already exists.
+                                </div>
+                            </div>
+                            <div class="form-group-spaced input-with-validation">
+                                <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editAadhaarMobile" placeholder="Enter mobile number" maxlength="10" oninput="validateMobileNumber(this)">
+                                <div class="validation-icon" id="editAadhaarMobileIcon"></div>
+                                <div class="real-time-validation" id="editAadhaarMobileValidation">
+                                    Mobile number should not start with 1, 2, 3, 4, or 5.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-divider"></div>
+                        <div class="form-group-spaced">
+                            <label class="form-label">Bank Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="editAadhaarBank" placeholder="Enter bank name">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="updateCustomerBtn">Update Customer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyC99UIIiy0iC6c3-fB8ZRBEBMnHr4YIhHU",
+            authDomain: "epf-and-aadhar.firebaseapp.com",
+            projectId: "epf-and-aadhar",
+            storageBucket: "epf-and-aadhar.firebasestorage.app",
+            messagingSenderId: "47769030745",
+            appId: "1:47769030745:web:66cebdc3ba4e45f6b3a148",
+            measurementId: "G-442KCCH80S"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Data storage
+        let uanCustomers = [];
+        let aadhaarCustomers = [];
+        let recycleBin = [];
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('EPF Dashboard Initializing...');
+            
+            // Load initial data and update dashboard
+            loadDataFromFirebase();
+            
+            // Start time updates
+            updateAllTimes();
+            setInterval(updateAllTimes, 1000);
+            
+            // Setup customer type toggle
+            const uanType = document.getElementById('uanType');
+            const aadhaarType = document.getElementById('aadhaarType');
+            const uanForm = document.getElementById('uanForm');
+            const aadhaarForm = document.getElementById('aadhaarForm');
+            
+            uanType.addEventListener('change', function() {
+                if (this.checked) {
+                    uanForm.style.display = 'block';
+                    aadhaarForm.style.display = 'none';
+                }
+            });
+            
+            aadhaarType.addEventListener('change', function() {
+                if (this.checked) {
+                    uanForm.style.display = 'none';
+                    aadhaarForm.style.display = 'block';
+                }
+            });
+            
+            // Setup navigation
+            const navLinks = document.querySelectorAll('.sidebar a[data-page]');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const pageId = this.getAttribute('data-page') + '-page';
+                    showPage(pageId);
+                });
+            });
+            
+            // Setup add customer button
+            document.getElementById('add-customer-btn').addEventListener('click', function() {
+                console.log('Add customer button clicked');
+                resetModal();
+                const modal = new bootstrap.Modal(document.getElementById('addCustomerModal'));
+                modal.show();
+            });
+            
+            // Setup add UAN customer button
+            document.getElementById('add-uan-customer-btn').addEventListener('click', function() {
+                resetModal();
+                const modal = new bootstrap.Modal(document.getElementById('addCustomerModal'));
+                document.getElementById('uanType').checked = true;
+                uanForm.style.display = 'block';
+                aadhaarForm.style.display = 'none';
+                modal.show();
+            });
+            
+            // Setup add Aadhaar customer button
+            document.getElementById('add-aadhaar-customer-btn').addEventListener('click', function() {
+                resetModal();
+                const modal = new bootstrap.Modal(document.getElementById('addCustomerModal'));
+                document.getElementById('aadhaarType').checked = true;
+                uanForm.style.display = 'none';
+                aadhaarForm.style.display = 'block';
+                modal.show();
+            });
+
+            // Setup Quick Actions
+            setupQuickActions();
+
+            // Setup Card Clicks
+            setupCardClicks();
+
+            // Setup search functionality with Enter key
+            setupSearchEnterKey();
+
+            // Setup search buttons
+            document.getElementById('search-uan-btn')?.addEventListener('click', function() {
+                const uanNumber = document.getElementById('uan-number-search').value.trim();
+                searchUANByNumber(uanNumber);
+            });
+
+            document.getElementById('search-mobile-btn')?.addEventListener('click', function() {
+                const mobile = document.getElementById('uan-mobile-search').value.trim();
+                searchUANByMobile(mobile);
+            });
+
+            document.getElementById('search-name-btn')?.addEventListener('click', function() {
+                const name = document.getElementById('uan-name-search').value.trim();
+                searchUANByName(name);
+            });
+
+            // Setup Aadhaar Search functionality
+            document.getElementById('search-aadhaar-btn')?.addEventListener('click', function() {
+                const aadhaarNumber = document.getElementById('aadhaar-number-search').value.trim();
+                searchAadhaarByNumber(aadhaarNumber);
+            });
+
+            document.getElementById('search-aadhaar-name-btn')?.addEventListener('click', function() {
+                const name = document.getElementById('aadhaar-name-search').value.trim();
+                searchAadhaarByName(name);
+            });
+
+            document.getElementById('search-aadhaar-mobile-btn')?.addEventListener('click', function() {
+                const mobile = document.getElementById('aadhaar-mobile-search').value.trim();
+                searchAadhaarByMobile(mobile);
+            });
+
+            // Setup save customer button
+            document.getElementById('saveCustomerBtn').addEventListener('click', saveCustomer);
+
+            // Setup update customer button
+            document.getElementById('updateCustomerBtn').addEventListener('click', updateCustomer);
+
+            // Setup password toggle
+            document.getElementById('uanPasswordToggle').addEventListener('click', function() {
+                togglePassword('uanPassword', 'uanPasswordToggle');
+            });
+
+            document.getElementById('editUanPasswordToggle').addEventListener('click', function() {
+                togglePassword('editUanPassword', 'editUanPasswordToggle');
+            });
+
+            // Setup file upload functionality
+            setupFileUploads();
+
+            // Setup bulk delete buttons
+            document.getElementById('delete-all-uan-btn')?.addEventListener('click', deleteAllUANCustomers);
+            document.getElementById('delete-all-aadhaar-btn')?.addEventListener('click', deleteAllAadhaarCustomers);
+            document.getElementById('delete-selected-uan')?.addEventListener('click', deleteSelectedUANCustomers);
+            document.getElementById('delete-selected-aadhaar')?.addEventListener('click', deleteSelectedAadhaarCustomers);
+
+            // Setup select all checkboxes
+            document.getElementById('select-all-uan')?.addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('#all-uan-customers .customer-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+                toggleUANBulkActions();
+            });
+
+            document.getElementById('select-all-aadhaar')?.addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('#all-aadhaar-customers .customer-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+                toggleAadhaarBulkActions();
+            });
+
+            // Setup Recycle Bin bulk actions
+            document.getElementById('select-all-recycle')?.addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('#recycle-bin-items .recycle-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+                toggleRecycleBulkActions();
+            });
+
+            document.getElementById('restore-selected-recycle')?.addEventListener('click', restoreSelectedRecycleItems);
+            document.getElementById('delete-selected-recycle')?.addEventListener('click', deleteSelectedRecycleItems);
+            document.getElementById('empty-recycle-bin-btn')?.addEventListener('click', emptyRecycleBin);
+
+            // Initialize charts
+            initializeCharts();
+            
+            // Show initial notification
+            setTimeout(() => {
+                showNotification('EPF Dashboard loaded successfully!', 'success');
+            }, 1000);
+
+            console.log('EPF Dashboard Initialized Successfully');
+        });
+
+        // FIREBASE FUNCTIONS
+        async function loadDataFromFirebase() {
+            try {
+                console.log('Loading data from Firebase...');
+                
+                // Load UAN Customers
+                const uanSnapshot = await db.collection('uanCustomers').get();
+                uanCustomers = uanSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                console.log('Loaded UAN customers:', uanCustomers.length);
+                
+                // Load Aadhaar Customers
+                const aadhaarSnapshot = await db.collection('aadhaarCustomers').get();
+                aadhaarCustomers = aadhaarSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                console.log('Loaded Aadhaar customers:', aadhaarCustomers.length);
+                
+                // Load Recycle Bin
+                await loadRecycleBinFromFirebase();
+                
+                // Update UI
+                updateDashboardCounts();
+                loadUANCustomers();
+                loadAadhaarCustomers();
+                updateAnalytics();
+                
+            } catch (error) {
+                console.error('Error loading data from Firebase:', error);
+                showNotification('Error loading data from Firebase', 'warning');
+            }
+        }
+
+        async function loadRecycleBinFromFirebase() {
+            try {
+                const recycleSnapshot = await db.collection('recycleBin').get();
+                recycleBin = recycleSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                console.log('Loaded recycle bin items:', recycleBin.length);
+                loadRecycleBin(); // UI update karein
+            } catch (error) {
+                console.error('Error loading recycle bin from Firebase:', error);
+            }
+        }
+
+        async function saveUANCustomerToFirebase(customer) {
+            try {
+                const docRef = await db.collection('uanCustomers').add(customer);
+                return docRef.id;
+            } catch (error) {
+                console.error('Error saving UAN customer to Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function saveAadhaarCustomerToFirebase(customer) {
+            try {
+                const docRef = await db.collection('aadhaarCustomers').add(customer);
+                return docRef.id;
+            } catch (error) {
+                console.error('Error saving Aadhaar customer to Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function updateUANCustomerInFirebase(customerId, customerData) {
+            try {
+                await db.collection('uanCustomers').doc(customerId).update(customerData);
+            } catch (error) {
+                console.error('Error updating UAN customer in Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function updateAadhaarCustomerInFirebase(customerId, customerData) {
+            try {
+                await db.collection('aadhaarCustomers').doc(customerId).update(customerData);
+            } catch (error) {
+                console.error('Error updating Aadhaar customer in Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function deleteUANCustomerFromFirebase(customerId) {
+            try {
+                await db.collection('uanCustomers').doc(customerId).delete();
+            } catch (error) {
+                console.error('Error deleting UAN customer from Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function deleteAadhaarCustomerFromFirebase(customerId) {
+            try {
+                await db.collection('aadhaarCustomers').doc(customerId).delete();
+            } catch (error) {
+                console.error('Error deleting Aadhaar customer from Firebase:', error);
+                throw error;
+            }
+        }
+
+        // ✅ FIXED: Save to Recycle Bin Function - No undefined values
+        async function saveToRecycleBinInFirebase(item) {
+            try {
+                // ✅ FIXED: Ensure all fields have proper values
+                const recycleItem = {
+                    name: item.name || '',
+                    fatherName: item.fatherName || '',
+                    mobile: item.mobile || '',
+                    uanNumber: item.uanNumber || '',
+                    aadhaarNumber: item.aadhaarNumber || '', // ✅ Empty string instead of undefined
+                    password: item.password || '',
+                    bank: item.bank || '',
+                    originalId: item.id || '',
+                    deletedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    type: item.type || (item.uanNumber ? 'UAN' : 'Aadhaar')
+                };
+                
+                console.log('Saving to recycle bin:', recycleItem);
+                
+                const docRef = await db.collection('recycleBin').add(recycleItem);
+                return docRef.id;
+            } catch (error) {
+                console.error('Error saving to recycle bin in Firebase:', error);
+                throw error;
+            }
+        }
+
+        async function deleteFromRecycleBinInFirebase(itemId) {
+            try {
+                await db.collection('recycleBin').doc(itemId).delete();
+            } catch (error) {
+                console.error('Error deleting from recycle bin in Firebase:', error);
+                throw error;
+            }
+        }
+
+        // UPDATED CORE FUNCTIONS FOR FIREBASE
+        async function saveCustomer() {
+            const uanTypeChecked = document.getElementById('uanType').checked;
+            
+            try {
+                if (uanTypeChecked) {
+                    // Validate UAN form
+                    const uanName = document.getElementById('uanName').value.trim();
+                    const uanFatherName = document.getElementById('uanFatherName').value.trim();
+                    const uanMobile = document.getElementById('uanMobile').value.trim();
+                    const uanNumber = document.getElementById('uanNumber').value.trim();
+                    const uanPassword = document.getElementById('uanPassword').value.trim();
+                    
+                    // Basic validation
+                    if (!uanName || !uanFatherName || !uanMobile || !uanNumber || !uanPassword) {
+                        showNotification('Please fill all required fields', 'warning');
+                        return;
+                    }
+                    
+                    // Mobile validation
+                    if (!validateMobileNumberFinal(uanMobile)) {
+                        showNotification('Mobile number should not start with 1, 2, 3, 4, or 5', 'warning');
+                        return;
+                    }
+                    
+                    // UAN validation
+                    if (!validateUanNumberFinal(uanNumber)) {
+                        showNotification('UAN number should start with 10', 'warning');
+                        return;
+                    }
+                    
+                    if (uanMobile.length !== 10) {
+                        showNotification('Mobile number must be 10 digits', 'warning');
+                        return;
+                    }
+                    
+                    if (uanNumber.length !== 12) {
+                        showNotification('UAN number must be 12 digits', 'warning');
+                        return;
+                    }
+                    
+                    // Check if UAN number already exists
+                    if (checkUanExists(uanNumber)) {
+                        showNotification('UAN number already exists', 'warning');
+                        return;
+                    }
+                    
+                    // Save new UAN customer to Firebase
+                    const newUANCustomer = {
+                        name: uanName.toUpperCase(),
+                        fatherName: uanFatherName.toUpperCase(),
+                        mobile: uanMobile,
+                        uanNumber: uanNumber,
+                        password: uanPassword,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    
+                    const customerId = await saveUANCustomerToFirebase(newUANCustomer);
+                    
+                    // Update local array
+                    uanCustomers.push({
+                        id: customerId,
+                        ...newUANCustomer
+                    });
+                    
+                    showNotification('UAN customer added successfully!', 'success');
+                    
+                } else {
+                    // Validate Aadhaar form
+                    const aadhaarName = document.getElementById('aadhaarName').value.trim();
+                    const aadhaarFatherName = document.getElementById('aadhaarFatherName').value.trim();
+                    const aadhaarNumber = document.getElementById('aadhaarNumber').value.trim().replace(/\s/g, '');
+                    const aadhaarMobile = document.getElementById('aadhaarMobile').value.trim();
+                    const aadhaarBank = document.getElementById('aadhaarBank').value.trim();
+                    
+                    if (!aadhaarName || !aadhaarFatherName || !aadhaarNumber || !aadhaarMobile || !aadhaarBank) {
+                        showNotification('Please fill all required fields', 'warning');
+                        return;
+                    }
+                    
+                    // Mobile validation
+                    if (!validateMobileNumberFinal(aadhaarMobile)) {
+                        showNotification('Mobile number should not start with 1, 2, 3, 4, or 5', 'warning');
+                        return;
+                    }
+                    
+                    if (aadhaarMobile.length !== 10) {
+                        showNotification('Mobile number must be 10 digits', 'warning');
+                        return;
+                    }
+                    
+                    if (aadhaarNumber.length !== 12) {
+                        showNotification('Aadhaar number must be 12 digits', 'warning');
+                        return;
+                    }
+                    
+                    // Check if Aadhaar number already exists
+                    if (checkAadhaarExists(aadhaarNumber)) {
+                        showNotification('Aadhaar number already exists', 'warning');
+                        return;
+                    }
+                    
+                    // Save new Aadhaar customer to Firebase
+                    const newAadhaarCustomer = {
+                        name: aadhaarName.toUpperCase(),
+                        fatherName: aadhaarFatherName.toUpperCase(),
+                        mobile: aadhaarMobile,
+                        aadhaarNumber: aadhaarNumber,
+                        bank: aadhaarBank,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    
+                    const customerId = await saveAadhaarCustomerToFirebase(newAadhaarCustomer);
+                    
+                    // Update local array
+                    aadhaarCustomers.push({
+                        id: customerId,
+                        ...newAadhaarCustomer
+                    });
+                    
+                    showNotification('Aadhaar customer added successfully!', 'success');
+                }
+                
+                // Update dashboard and reload data
+                updateDashboardCounts();
+                loadUANCustomers();
+                loadAadhaarCustomers();
+                updateAnalytics();
+                
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addCustomerModal'));
+                modal.hide();
+                
+                // Reset modal
+                resetModal();
+                
+            } catch (error) {
+                console.error('Error saving customer:', error);
+                showNotification('Error saving customer data', 'warning');
+            }
+        }
+
+        async function updateCustomer() {
+            const customerId = document.getElementById('editCustomerId').value;
+            const customerType = document.getElementById('editCustomerType').value;
+            
+            try {
+                if (customerType === 'UAN') {
+                    // Validate UAN form
+                    const uanName = document.getElementById('editUanName').value.trim();
+                    const uanFatherName = document.getElementById('editUanFatherName').value.trim();
+                    const uanMobile = document.getElementById('editUanMobile').value.trim();
+                    const uanNumber = document.getElementById('editUanNumber').value.trim();
+                    const uanPassword = document.getElementById('editUanPassword').value.trim();
+                    
+                    if (!uanName || !uanFatherName || !uanMobile || !uanNumber || !uanPassword) {
+                        showNotification('Please fill all required fields', 'warning');
+                        return;
+                    }
+                    
+                    // Update UAN customer in Firebase
+                    const updatedData = {
+                        name: uanName.toUpperCase(),
+                        fatherName: uanFatherName.toUpperCase(),
+                        mobile: uanMobile,
+                        uanNumber: uanNumber,
+                        password: uanPassword
+                    };
+                    
+                    await updateUANCustomerInFirebase(customerId, updatedData);
+                    
+                    // Update local array
+                    const customerIndex = uanCustomers.findIndex(customer => customer.id === customerId);
+                    if (customerIndex !== -1) {
+                        uanCustomers[customerIndex] = {
+                            ...uanCustomers[customerIndex],
+                            ...updatedData
+                        };
+                    }
+                    
+                    showNotification('UAN customer updated successfully!', 'success');
+                    
+                } else if (customerType === 'Aadhaar') {
+                    // Validate Aadhaar form
+                    const aadhaarName = document.getElementById('editAadhaarName').value.trim();
+                    const aadhaarFatherName = document.getElementById('editAadhaarFatherName').value.trim();
+                    const aadhaarNumber = document.getElementById('editAadhaarNumber').value.trim().replace(/\s/g, '');
+                    const aadhaarMobile = document.getElementById('editAadhaarMobile').value.trim();
+                    const aadhaarBank = document.getElementById('editAadhaarBank').value.trim();
+                    
+                    if (!aadhaarName || !aadhaarFatherName || !aadhaarNumber || !aadhaarMobile || !aadhaarBank) {
+                        showNotification('Please fill all required fields', 'warning');
+                        return;
+                    }
+                    
+                    // Update Aadhaar customer in Firebase
+                    const updatedData = {
+                        name: aadhaarName.toUpperCase(),
+                        fatherName: aadhaarFatherName.toUpperCase(),
+                        mobile: aadhaarMobile,
+                        aadhaarNumber: aadhaarNumber,
+                        bank: aadhaarBank
+                    };
+                    
+                    await updateAadhaarCustomerInFirebase(customerId, updatedData);
+                    
+                    // Update local array
+                    const customerIndex = aadhaarCustomers.findIndex(customer => customer.id === customerId);
+                    if (customerIndex !== -1) {
+                        aadhaarCustomers[customerIndex] = {
+                            ...aadhaarCustomers[customerIndex],
+                            ...updatedData
+                        };
+                    }
+                    
+                    showNotification('Aadhaar customer updated successfully!', 'success');
+                }
+                
+                // Update dashboard and reload data
+                updateDashboardCounts();
+                loadUANCustomers();
+                loadAadhaarCustomers();
+                updateAnalytics();
+                
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('editCustomerModal'));
+                modal.hide();
+                
+            } catch (error) {
+                console.error('Error updating customer:', error);
+                showNotification('Error updating customer data', 'warning');
+            }
+        }
+
+        // ✅ FIXED: Delete UAN Customer Function
+        async function deleteUANCustomer(id) {
+            if (confirm('Are you sure you want to delete this customer?')) {
+                try {
+                    const customer = uanCustomers.find(c => c.id === id);
+                    if (customer) {
+                        // ✅ FIXED: Ensure all fields are properly set
+                        const recycleItem = {
+                            ...customer,
+                            type: 'UAN',
+                            aadhaarNumber: '', // ✅ Explicitly set to empty string
+                            bank: '' // ✅ Explicitly set to empty string
+                        };
+                        
+                        await saveToRecycleBinInFirebase(recycleItem);
+                        
+                        // Remove from Firebase
+                        await deleteUANCustomerFromFirebase(id);
+                        
+                        // Update local arrays
+                        uanCustomers = uanCustomers.filter(customer => customer.id !== id);
+                        
+                        // Recycle bin reload karein
+                        await loadRecycleBinFromFirebase();
+                        
+                        loadUANCustomers();
+                        updateDashboardCounts();
+                        updateAnalytics();
+                        showNotification('Customer moved to recycle bin!', 'success');
+                    }
+                } catch (error) {
+                    console.error('Error deleting UAN customer:', error);
+                    showNotification('Error deleting customer: ' + error.message, 'warning');
+                }
+            }
+        }
+
+        // ✅ FIXED: Delete Aadhaar Customer Function  
+        async function deleteAadhaarCustomer(id) {
+            if (confirm('Are you sure you want to delete this customer?')) {
+                try {
+                    const customer = aadhaarCustomers.find(c => c.id === id);
+                    if (customer) {
+                        // ✅ FIXED: Ensure all fields are properly set
+                        const recycleItem = {
+                            ...customer,
+                            type: 'Aadhaar',
+                            uanNumber: '', // ✅ Explicitly set to empty string
+                            password: '' // ✅ Explicitly set to empty string
+                        };
+                        
+                        await saveToRecycleBinInFirebase(recycleItem);
+                        
+                        // Remove from Firebase
+                        await deleteAadhaarCustomerFromFirebase(id);
+                        
+                        // Update local arrays
+                        aadhaarCustomers = aadhaarCustomers.filter(customer => customer.id !== id);
+                        
+                        // Recycle bin reload karein
+                        await loadRecycleBinFromFirebase();
+                        
+                        loadAadhaarCustomers();
+                        updateDashboardCounts();
+                        updateAnalytics();
+                        showNotification('Customer moved to recycle bin!', 'success');
+                    }
+                } catch (error) {
+                    console.error('Error deleting Aadhaar customer:', error);
+                    showNotification('Error deleting customer: ' + error.message, 'warning');
+                }
+            }
+        }
+
+        // FIXED RESTORE FUNCTION
+        async function restoreItem(id) {
+            try {
+                console.log('Restoring item with ID:', id);
+                
+                // Recycle bin se item get karein
+                const itemDoc = await db.collection('recycleBin').doc(id).get();
+                if (!itemDoc.exists) {
+                    showNotification('Item not found in recycle bin', 'warning');
+                    return;
+                }
+                
+                const item = {
+                    id: itemDoc.id,
+                    ...itemDoc.data()
+                };
+                
+                console.log('Item to restore:', item);
+                
+                if (item.type === 'UAN') {
+                    // UAN customer restore karein
+                    const customerData = {
+                        name: item.name,
+                        fatherName: item.fatherName,
+                        mobile: item.mobile,
+                        uanNumber: item.uanNumber,
+                        password: item.password,
+                        createdAt: item.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    
+                    // Original collection mein add karein
+                    let newDocRef;
+                    if (item.originalId) {
+                        // Original ID use karein agar available hai
+                        newDocRef = db.collection('uanCustomers').doc(item.originalId);
+                        await newDocRef.set(customerData);
+                    } else {
+                        // Naya document create karein
+                        newDocRef = await db.collection('uanCustomers').add(customerData);
+                    }
+                    
+                    // Recycle bin se delete karein
+                    await db.collection('recycleBin').doc(id).delete();
+                    
+                    // Local arrays update karein
+                    recycleBin = recycleBin.filter(i => i.id !== id);
+                    uanCustomers.push({
+                        id: item.originalId || newDocRef.id,
+                        ...customerData
+                    });
+                    
+                } else if (item.type === 'Aadhaar') {
+                    // Aadhaar customer restore karein
+                    const customerData = {
+                        name: item.name,
+                        fatherName: item.fatherName,
+                        mobile: item.mobile,
+                        aadhaarNumber: item.aadhaarNumber,
+                        bank: item.bank,
+                        password: item.password, // ✅ ADDED MISSING PASSWORD FIELD
+                        createdAt: item.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    
+                    // Original collection mein add karein
+                    let newDocRef;
+                    if (item.originalId) {
+                        // Original ID use karein agar available hai
+                        newDocRef = db.collection('aadhaarCustomers').doc(item.originalId);
+                        await newDocRef.set(customerData);
+                    } else {
+                        // Naya document create karein
+                        newDocRef = await db.collection('aadhaarCustomers').add(customerData);
+                    }
+                    
+                    // Recycle bin se delete karein
+                    await db.collection('recycleBin').doc(id).delete();
+                    
+                    // Local arrays update karein
+                    recycleBin = recycleBin.filter(i => i.id !== id);
+                    aadhaarCustomers.push({
+                        id: item.originalId || newDocRef.id,
+                        ...customerData
+                    });
+                } else {
+                    showNotification('Unknown item type: ' + item.type, 'warning');
+                    return;
+                }
+                
+                // UI update karein
+                await loadRecycleBinFromFirebase(); // ✅ FIXED: Reload recycle bin
+                updateDashboardCounts();
+                updateAnalytics();
+                showNotification('Item restored successfully!', 'success');
+                
+            } catch (error) {
+                console.error('Error restoring item:', error);
+                showNotification('Error restoring item: ' + error.message, 'warning');
+            }
+        }
+
+        async function permanentlyDeleteItem(id) {
+            if (confirm('Are you sure you want to permanently delete this item? This action cannot be undone.')) {
+                try {
+                    await deleteFromRecycleBinInFirebase(id);
+                    recycleBin = recycleBin.filter(i => i.id !== id);
+                    loadRecycleBin();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    showNotification('Item permanently deleted!', 'success');
+                } catch (error) {
+                    console.error('Error permanently deleting item:', error);
+                    showNotification('Error deleting item', 'warning');
+                }
+            }
+        }
+
+        // REAL-TIME VALIDATION FUNCTIONS
+        function validateMobileNumber(input) {
+            input.value = input.value.replace(/[^0-9]/g, '');
+            
+            const mobile = input.value;
+            const validationElement = document.getElementById(input.id + 'Validation');
+            const iconElement = document.getElementById(input.id + 'Icon');
+            
+            if (mobile.length > 0) {
+                const firstDigit = mobile.charAt(0);
+                const isValid = !['1', '2', '3', '4', '5'].includes(firstDigit);
+                
+                if (isValid) {
+                    input.classList.remove('is-invalid');
+                    input.classList.add('is-valid');
+                    validationElement.classList.remove('show', 'invalid');
+                    validationElement.classList.add('valid');
+                    validationElement.textContent = 'Valid mobile number';
+                    iconElement.innerHTML = '<i class="fas fa-check-circle valid"></i>';
+                } else {
+                    input.classList.remove('is-valid');
+                    input.classList.add('is-invalid');
+                    validationElement.classList.remove('show', 'valid');
+                    validationElement.classList.add('invalid', 'show');
+                    validationElement.textContent = 'Mobile number should not start with 1, 2, 3, 4, or 5';
+                    iconElement.innerHTML = '<i class="fas fa-times-circle invalid"></i>';
+                }
+            } else {
+                input.classList.remove('is-valid', 'is-invalid');
+                validationElement.classList.remove('show', 'valid', 'invalid');
+                iconElement.innerHTML = '';
+            }
+        }
+
+        function validateUanNumber(input) {
+            input.value = input.value.replace(/[^0-9]/g, '');
+            
+            const uan = input.value;
+            const validationElement = document.getElementById(input.id + 'Validation');
+            const iconElement = document.getElementById(input.id + 'Icon');
+            
+            if (uan.length > 0) {
+                const isValid = uan.startsWith('10');
+                
+                if (isValid) {
+                    input.classList.remove('is-invalid');
+                    input.classList.add('is-valid');
+                    validationElement.classList.remove('show', 'invalid');
+                    validationElement.classList.add('valid');
+                    validationElement.textContent = 'Valid UAN number';
+                    iconElement.innerHTML = '<i class="fas fa-check-circle valid"></i>';
+                } else {
+                    input.classList.remove('is-valid');
+                    input.classList.add('is-invalid');
+                    validationElement.classList.remove('show', 'valid');
+                    validationElement.classList.add('invalid', 'show');
+                    validationElement.textContent = 'UAN number should start with 10';
+                    iconElement.innerHTML = '<i class="fas fa-times-circle invalid"></i>';
+                }
+            } else {
+                input.classList.remove('is-valid', 'is-invalid');
+                validationElement.classList.remove('show', 'valid', 'invalid');
+                iconElement.innerHTML = '';
+            }
+        }
+
+        function setupQuickActions() {
+            document.getElementById('bulk-upload-btn').addEventListener('click', function() {
+                showPage('import-uan-page');
+            });
+
+            document.getElementById('export-data-btn').addEventListener('click', function() {
+                exportData();
+            });
+
+            document.getElementById('generate-report-btn').addEventListener('click', function() {
+                generateReport();
+            });
+        }
+
+        function setupCardClicks() {
+            document.getElementById('uan-customers-card').addEventListener('click', function() {
+                showPage('all-uan-page');
+            });
+
+            document.getElementById('aadhaar-customers-card').addEventListener('click', function() {
+                showPage('all-aadhaar-page');
+            });
+
+            document.getElementById('recycle-bin-card').addEventListener('click', function() {
+                showPage('recycle-bin-page');
+            });
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page-content').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            document.getElementById(pageId).classList.add('active');
+            
+            document.querySelectorAll('.sidebar a').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            const pageName = pageId.replace('-page', '');
+            document.querySelector(`[data-page="${pageName}"]`).classList.add('active');
+            
+            if (pageId === 'all-uan-page') {
+                loadUANCustomers();
+            } else if (pageId === 'all-aadhaar-page') {
+                loadAadhaarCustomers();
+            } else if (pageId === 'recycle-bin-page') {
+                loadRecycleBin();
+            }
+        }
+
+        function exportData() {
+            const data = {
+                uanCustomers: uanCustomers,
+                aadhaarCustomers: aadhaarCustomers,
+                exportDate: new Date().toISOString()
+            };
+            
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `epf_data_export_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Data exported successfully!', 'success');
+        }
+
+        function generateReport() {
+            const reportData = {
+                totalUANCustomers: uanCustomers.length,
+                totalAadhaarCustomers: aadhaarCustomers.length,
+                totalRecycleBin: recycleBin.length,
+                reportDate: new Date().toLocaleDateString(),
+                uanCustomers: uanCustomers.map(c => ({ name: c.name, uan: c.uanNumber, mobile: c.mobile })),
+                aadhaarCustomers: aadhaarCustomers.map(c => ({ name: c.name, aadhaar: c.aadhaarNumber, mobile: c.mobile }))
+            };
+            
+            let reportContent = `EPF CUSTOMER REPORT\n`;
+            reportContent += `Generated on: ${reportData.reportDate}\n`;
+            reportContent += `========================================\n\n`;
+            reportContent += `SUMMARY:\n`;
+            reportContent += `Total UAN Customers: ${reportData.totalUANCustomers}\n`;
+            reportContent += `Total Aadhaar Customers: ${reportData.totalAadhaarCustomers}\n`;
+            reportContent += `Items in Recycle Bin: ${reportData.totalRecycleBin}\n\n`;
+            
+            reportContent += `UAN CUSTOMERS:\n`;
+            reportContent += `----------------\n`;
+            reportData.uanCustomers.forEach((customer, index) => {
+                reportContent += `${index + 1}. ${customer.name} | UAN: ${customer.uan} | Mobile: ${customer.mobile}\n`;
+            });
+            
+            reportContent += `\nAADHAAR CUSTOMERS:\n`;
+            reportContent += `-------------------\n`;
+            reportData.aadhaarCustomers.forEach((customer, index) => {
+                reportContent += `${index + 1}. ${customer.name} | Aadhaar: ${customer.aadhaar} | Mobile: ${customer.mobile}\n`;
+            });
+            
+            const blob = new Blob([reportContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `epf_report_${new Date().toISOString().split('T')[0]}.txt`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Report generated successfully!', 'success');
+        }
+
+        function setupSearchEnterKey() {
+            const uanNumberSearch = document.getElementById('uan-number-search');
+            const uanMobileSearch = document.getElementById('uan-mobile-search');
+            const uanNameSearch = document.getElementById('uan-name-search');
+            
+            if (uanNumberSearch) {
+                uanNumberSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchUANByNumber(this.value);
+                    }
+                });
+            }
+            
+            if (uanMobileSearch) {
+                uanMobileSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchUANByMobile(this.value);
+                    }
+                });
+            }
+            
+            if (uanNameSearch) {
+                uanNameSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchUANByName(this.value);
+                    }
+                });
+            }
+
+            const aadhaarNumberSearch = document.getElementById('aadhaar-number-search');
+            const aadhaarNameSearch = document.getElementById('aadhaar-name-search');
+            const aadhaarMobileSearch = document.getElementById('aadhaar-mobile-search');
+            
+            if (aadhaarNumberSearch) {
+                aadhaarNumberSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchAadhaarByNumber(this.value);
+                    }
+                });
+            }
+            
+            if (aadhaarNameSearch) {
+                aadhaarNameSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchAadhaarByName(this.value);
+                    }
+                });
+            }
+            
+            if (aadhaarMobileSearch) {
+                aadhaarMobileSearch.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchAadhaarByMobile(this.value);
+                    }
+                });
+            }
+        }
+
+        function validateMobileNumberFinal(mobile) {
+            if (!mobile) return false;
+            const firstDigit = mobile.charAt(0);
+            return !['1', '2', '3', '4', '5'].includes(firstDigit);
+        }
+
+        function validateUanNumberFinal(uan) {
+            if (!uan) return false;
+            return uan.startsWith('10');
+        }
+
+        function checkUanExists(uanNumber) {
+            return uanCustomers.some(customer => customer.uanNumber === uanNumber);
+        }
+
+        function checkAadhaarExists(aadhaarNumber) {
+            const cleanAadhaar = aadhaarNumber.replace(/\s/g, '');
+            return aadhaarCustomers.some(customer => customer.aadhaarNumber === cleanAadhaar);
+        }
+
+        function onlyLetters(event) {
+            const charCode = event.which ? event.which : event.keyCode;
+            if (charCode === 32) return true;
+            if (charCode === 8) return true;
+            if (charCode === 9) return true;
+            if (charCode >= 65 && charCode <= 90) return true;
+            if (charCode >= 97 && charCode <= 122) return true;
+            return false;
+        }
+
+        function updateAllTimes() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit',
+                hour12: true 
+            });
+            const dateString = now.toLocaleDateString('en-US', {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+            
+            const fullDateTime = `${dateString} | ${timeString}`;
+            
+            const timeElements = document.querySelectorAll('.header-time span');
+            timeElements.forEach(element => {
+                element.textContent = fullDateTime;
+            });
+        }
+
+        function updateAnalytics() {
+            const totalCustomers = uanCustomers.length + aadhaarCustomers.length;
+            const avgUANPerDay = uanCustomers.length > 0 ? Math.round(uanCustomers.length / 30) : 0;
+            const avgAadhaarPerDay = aadhaarCustomers.length > 0 ? Math.round(aadhaarCustomers.length / 30) : 0;
+            const completionRate = totalCustomers > 0 ? Math.round((uanCustomers.length / totalCustomers) * 100) : 0;
+
+            document.getElementById('avg-uan-customers').textContent = avgUANPerDay;
+            document.getElementById('avg-aadhaar-customers').textContent = avgAadhaarPerDay;
+            document.getElementById('completion-rate').textContent = completionRate + '%';
+        }
+
+        function initializeCharts() {
+            const growthCtx = document.getElementById('growthChart').getContext('2d');
+            const growthChart = new Chart(growthCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    datasets: [{
+                        label: 'UAN Customers',
+                        data: [120, 150, 180, 200, 240, 280, 320, 350, 380, 420, 460, 500],
+                        borderColor: '#1a4f8c',
+                        backgroundColor: 'rgba(26, 79, 140, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'Aadhaar Customers',
+                        data: [80, 100, 130, 160, 190, 220, 250, 290, 330, 370, 410, 450],
+                        borderColor: '#8b3fc7',
+                        backgroundColor: 'rgba(139, 63, 199, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            const distributionCtx = document.getElementById('distributionChart').getContext('2d');
+            const distributionChart = new Chart(distributionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['UAN Customers', 'Aadhaar Customers'],
+                    datasets: [{
+                        data: [uanCustomers.length, aadhaarCustomers.length],
+                        backgroundColor: ['#1a4f8c', '#8b3fc7'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+
+            const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+            const performanceChart = new Chart(performanceCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                    datasets: [{
+                        label: 'Customer Growth',
+                        data: [65, 75, 85, 95],
+                        backgroundColor: '#2b8a3e',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateDashboardCounts() {
+            document.getElementById('total-uan-count').textContent = uanCustomers.length;
+            document.getElementById('total-aadhaar-count').textContent = aadhaarCustomers.length;
+            document.getElementById('total-recycle-count').textContent = recycleBin.length;
+        }
+        
+        function loadUANCustomers() {
+            const tbody = document.getElementById('all-uan-customers');
+            tbody.innerHTML = '';
+            
+            if (uanCustomers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No UAN customers found</td></tr>';
+                return;
+            }
+            
+            uanCustomers.forEach(customer => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="customer-checkbox" value="${customer.id}">
+                    </td>
+                    <td>${customer.uanNumber}</td>
+                    <td>${customer.name}</td>
+                    <td>${customer.fatherName}</td>
+                    <td>${customer.mobile}</td>
+                    <td>${customer.password}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-outline-primary" onclick="editUANCustomer('${customer.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteUANCustomer('${customer.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            document.querySelectorAll('#all-uan-customers .customer-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', toggleUANBulkActions);
+            });
+        }
+        
+        function loadAadhaarCustomers() {
+            const tbody = document.getElementById('all-aadhaar-customers');
+            tbody.innerHTML = '';
+            
+            if (aadhaarCustomers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No Aadhaar customers found</td></tr>';
+                return;
+            }
+            
+            aadhaarCustomers.forEach(customer => {
+                const formattedAadhaar = formatAadhaarDisplay(customer.aadhaarNumber);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="customer-checkbox" value="${customer.id}">
+                    </td>
+                    <td>${formattedAadhaar}</td>
+                    <td>${customer.name}</td>
+                    <td>${customer.fatherName}</td>
+                    <td>${customer.mobile}</td>
+                    <td>${customer.bank}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-outline-primary" onclick="editAadhaarCustomer('${customer.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteAadhaarCustomer('${customer.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            document.querySelectorAll('#all-aadhaar-customers .customer-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', toggleAadhaarBulkActions);
+            });
+        }
+
+        function editUANCustomer(id) {
+            const customer = uanCustomers.find(c => c.id === id);
+            if (customer) {
+                document.getElementById('editCustomerId').value = customer.id;
+                document.getElementById('editCustomerType').value = 'UAN';
+                document.getElementById('editCustomerModalTitle').textContent = 'Edit UAN Customer';
+                
+                document.getElementById('editUanName').value = customer.name;
+                document.getElementById('editUanFatherName').value = customer.fatherName;
+                document.getElementById('editUanMobile').value = customer.mobile;
+                document.getElementById('editUanNumber').value = customer.uanNumber;
+                document.getElementById('editUanPassword').value = customer.password;
+                
+                document.getElementById('uanEditForm').style.display = 'block';
+                document.getElementById('aadhaarEditForm').style.display = 'none';
+                
+                const modal = new bootstrap.Modal(document.getElementById('editCustomerModal'));
+                modal.show();
+            }
+        }
+
+        function editAadhaarCustomer(id) {
+            const customer = aadhaarCustomers.find(c => c.id === id);
+            if (customer) {
+                document.getElementById('editCustomerId').value = customer.id;
+                document.getElementById('editCustomerType').value = 'Aadhaar';
+                document.getElementById('editCustomerModalTitle').textContent = 'Edit Aadhaar Customer';
+                
+                document.getElementById('editAadhaarName').value = customer.name;
+                document.getElementById('editAadhaarFatherName').value = customer.fatherName;
+                document.getElementById('editAadhaarNumber').value = formatAadhaarDisplay(customer.aadhaarNumber);
+                document.getElementById('editAadhaarMobile').value = customer.mobile;
+                document.getElementById('editAadhaarBank').value = customer.bank;
+                
+                document.getElementById('uanEditForm').style.display = 'none';
+                document.getElementById('aadhaarEditForm').style.display = 'block';
+                
+                const modal = new bootstrap.Modal(document.getElementById('editCustomerModal'));
+                modal.show();
+            }
+        }
+
+        function toggleUANBulkActions() {
+            const selectedCount = document.querySelectorAll('#all-uan-customers .customer-checkbox:checked').length;
+            const bulkActions = document.getElementById('uan-bulk-actions');
+            const selectedCountElement = document.getElementById('uan-selected-count');
+            
+            selectedCountElement.textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                bulkActions.style.display = 'block';
+            } else {
+                bulkActions.style.display = 'none';
+                document.getElementById('select-all-uan').checked = false;
+            }
+        }
+
+        function toggleAadhaarBulkActions() {
+            const selectedCount = document.querySelectorAll('#all-aadhaar-customers .customer-checkbox:checked').length;
+            const bulkActions = document.getElementById('aadhaar-bulk-actions');
+            const selectedCountElement = document.getElementById('aadhaar-selected-count');
+            
+            selectedCountElement.textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                bulkActions.style.display = 'block';
+            } else {
+                bulkActions.style.display = 'none';
+                document.getElementById('select-all-aadhaar').checked = false;
+            }
+        }
+
+        function searchUANByNumber(uanNumber) {
+            const results = uanCustomers.filter(customer => 
+                customer.uanNumber.includes(uanNumber)
+            );
+            displayUANSearchResults(results);
+        }
+
+        function searchUANByMobile(mobile) {
+            const results = uanCustomers.filter(customer => 
+                customer.mobile.includes(mobile)
+            );
+            displayUANSearchResults(results);
+        }
+
+        function searchUANByName(name) {
+            const results = uanCustomers.filter(customer => 
+                customer.name.toLowerCase().includes(name.toLowerCase())
+            );
+            displayUANSearchResults(results);
+        }
+
+        function displayUANSearchResults(results) {
+            const tbody = document.getElementById('uan-search-results');
+            tbody.innerHTML = '';
+            
+            if (results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No customers found</td></tr>';
+                return;
+            }
+            
+            results.forEach(customer => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${customer.uanNumber}</td>
+                    <td>${customer.name}</td>
+                    <td>${customer.mobile}</td>
+                    <td>${customer.password}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-outline-primary" onclick="editUANCustomer('${customer.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteUANCustomer('${customer.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function searchAadhaarByNumber(aadhaarNumber) {
+            const cleanAadhaar = aadhaarNumber.replace(/\s/g, '');
+            const results = aadhaarCustomers.filter(customer => 
+                customer.aadhaarNumber.includes(cleanAadhaar)
+            );
+            displayAadhaarSearchResults(results);
+        }
+
+        function searchAadhaarByName(name) {
+            const results = aadhaarCustomers.filter(customer => 
+                customer.name.toLowerCase().includes(name.toLowerCase())
+            );
+            displayAadhaarSearchResults(results);
+        }
+
+        function searchAadhaarByMobile(mobile) {
+            const results = aadhaarCustomers.filter(customer => 
+                customer.mobile.includes(mobile)
+            );
+            displayAadhaarSearchResults(results);
+        }
+
+        function displayAadhaarSearchResults(results) {
+            const tbody = document.getElementById('aadhaar-search-results');
+            tbody.innerHTML = '';
+            
+            if (results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No customers found</td></tr>';
+                return;
+            }
+            
+            results.forEach(customer => {
+                const formattedAadhaar = formatAadhaarDisplay(customer.aadhaarNumber);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${formattedAadhaar}</td>
+                    <td>${customer.name}</td>
+                    <td>${customer.mobile}</td>
+                    <td>${customer.bank}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-outline-primary" onclick="editAadhaarCustomer('${customer.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteAadhaarCustomer('${customer.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function formatAadhaarNumber(input) {
+            let value = input.value.replace(/\D/g, '');
+            
+            if (value.length > 12) {
+                value = value.substring(0, 12);
+            }
+            
+            let formattedValue = '';
+            for (let i = 0; i < value.length; i++) {
+                if (i > 0 && i % 4 === 0) {
+                    formattedValue += ' ';
+                }
+                formattedValue += value[i];
+            }
+            
+            input.value = formattedValue;
+        }
+
+        function formatAadhaarDisplay(aadhaarNumber) {
+            const cleanNumber = aadhaarNumber.replace(/\s/g, '');
+            
+            if (cleanNumber.length === 12) {
+                return cleanNumber.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
+            }
+            
+            return aadhaarNumber;
+        }
+
+        function loadRecycleBin() {
+            const tbody = document.getElementById('recycle-bin-items');
+            tbody.innerHTML = '';
+            
+            if (recycleBin.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Recycle bin is empty</td></tr>';
+                return;
+            }
+            
+            recycleBin.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="recycle-checkbox" value="${item.id}">
+                    </td>
+                    <td>${item.name}</td>
+                    <td><span class="badge ${item.type === 'UAN' ? 'bg-primary' : 'bg-secondary'}">${item.type}</span></td>
+                    <td>${item.deletedAt ? new Date(item.deletedAt.seconds * 1000).toLocaleDateString() : 'Unknown'}</td>
+                    <td>System</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-outline-success" onclick="restoreItem('${item.id}')">
+                                <i class="fas fa-undo"></i> Restore
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="permanentlyDeleteItem('${item.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            document.querySelectorAll('#recycle-bin-items .recycle-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', toggleRecycleBulkActions);
+            });
+        }
+
+        function toggleRecycleBulkActions() {
+            const selectedCount = document.querySelectorAll('#recycle-bin-items .recycle-checkbox:checked').length;
+            const bulkActions = document.getElementById('recycle-bulk-actions');
+            const selectedCountElement = document.getElementById('recycle-selected-count');
+            
+            selectedCountElement.textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                bulkActions.style.display = 'block';
+            } else {
+                bulkActions.style.display = 'none';
+                document.getElementById('select-all-recycle').checked = false;
+            }
+        }
+
+        async function restoreSelectedRecycleItems() {
+            const selectedCheckboxes = document.querySelectorAll('#recycle-bin-items .recycle-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showNotification('Please select items to restore', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to restore ${selectedCheckboxes.length} item(s)?`)) {
+                try {
+                    const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+                    
+                    for (const id of selectedIds) {
+                        await restoreItem(id);
+                    }
+                    
+                    showNotification(`${selectedIds.length} item(s) restored successfully!`, 'success');
+                    
+                } catch (error) {
+                    console.error('Error restoring selected items:', error);
+                    showNotification('Error restoring items', 'warning');
+                }
+            }
+        }
+
+        async function deleteSelectedRecycleItems() {
+            const selectedCheckboxes = document.querySelectorAll('#recycle-bin-items .recycle-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showNotification('Please select items to delete', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to permanently delete ${selectedCheckboxes.length} item(s)? This action cannot be undone.`)) {
+                try {
+                    const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+                    
+                    for (const id of selectedIds) {
+                        await deleteFromRecycleBinInFirebase(id);
+                    }
+                    
+                    recycleBin = recycleBin.filter(item => !selectedIds.includes(item.id));
+                    loadRecycleBin();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    toggleRecycleBulkActions();
+                    
+                    showNotification(`${selectedIds.length} item(s) permanently deleted!`, 'success');
+                    
+                } catch (error) {
+                    console.error('Error deleting selected items:', error);
+                    showNotification('Error deleting items', 'warning');
+                }
+            }
+        }
+
+        async function emptyRecycleBin() {
+            if (recycleBin.length === 0) {
+                showNotification('Recycle bin is already empty', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to permanently delete all ${recycleBin.length} items from the recycle bin? This action cannot be undone.`)) {
+                try {
+                    for (const item of recycleBin) {
+                        await deleteFromRecycleBinInFirebase(item.id);
+                    }
+                    
+                    recycleBin = [];
+                    loadRecycleBin();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    
+                    showNotification(`Recycle bin emptied successfully!`, 'success');
+                    
+                } catch (error) {
+                    console.error('Error emptying recycle bin:', error);
+                    showNotification('Error emptying recycle bin', 'warning');
+                }
+            }
+        }
+
+        function togglePassword(passwordFieldId, toggleButtonId) {
+            const passwordField = document.getElementById(passwordFieldId);
+            const toggleIcon = document.getElementById(toggleButtonId).querySelector('i');
+            
+            if (passwordField.type === 'password') {
+                passwordField.type = 'text';
+                toggleIcon.className = 'fas fa-eye-slash';
+            } else {
+                passwordField.type = 'password';
+                toggleIcon.className = 'fas fa-eye';
+            }
+        }
+
+        function resetModal() {
+            document.getElementById('customerModalTitle').textContent = 'Add New Customer';
+            document.getElementById('uanForm').querySelectorAll('input').forEach(input => {
+                input.value = '';
+                input.classList.remove('is-invalid', 'is-valid');
+            });
+            document.getElementById('aadhaarForm').querySelectorAll('input').forEach(input => {
+                input.value = '';
+                input.classList.remove('is-invalid', 'is-valid');
+            });
+            document.getElementById('uanType').checked = true;
+            document.getElementById('uanForm').style.display = 'block';
+            document.getElementById('aadhaarForm').style.display = 'none';
+            
+            document.querySelectorAll('.real-time-validation').forEach(msg => {
+                msg.classList.remove('show', 'valid', 'invalid');
+            });
+            
+            document.querySelectorAll('.validation-icon').forEach(icon => {
+                icon.innerHTML = '';
+            });
+        }
+        
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            const notificationText = document.getElementById('notification-text');
+            
+            const icon = notification.querySelector('i');
+            if (type === 'success') {
+                icon.className = 'fas fa-check-circle text-success';
+            } else if (type === 'warning') {
+                icon.className = 'fas fa-exclamation-triangle text-warning';
+            } else {
+                icon.className = 'fas fa-info-circle text-primary';
+            }
+            
+            notificationText.textContent = message;
+            notification.className = `notification ${type} show`;
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        function setupFileUploads() {
+            const uanUploadArea = document.getElementById('uan-upload-area');
+            const uanFileInput = document.getElementById('uan-file-input');
+            const uanUploadPreview = document.getElementById('uan-upload-preview');
+            const uanFileName = document.getElementById('uan-file-name');
+            const uanFileSize = document.getElementById('uan-file-size');
+            const uanCancelBtn = document.getElementById('uan-cancel-btn');
+            const uanImportBtn = document.getElementById('uan-import-btn');
+
+            const aadhaarUploadArea = document.getElementById('aadhaar-upload-area');
+            const aadhaarFileInput = document.getElementById('aadhaar-file-input');
+            const aadhaarUploadPreview = document.getElementById('aadhaar-upload-preview');
+            const aadhaarFileName = document.getElementById('aadhaar-file-name');
+            const aadhaarFileSize = document.getElementById('aadhaar-file-size');
+            const aadhaarCancelBtn = document.getElementById('aadhaar-cancel-btn');
+            const aadhaarImportBtn = document.getElementById('aadhaar-import-btn');
+
+            // UAN File Upload
+            uanUploadArea.addEventListener('click', function() {
+                uanFileInput.click();
+            });
+
+            uanFileInput.addEventListener('change', function(e) {
+                if (this.files.length > 0) {
+                    const file = this.files[0];
+                    uanFileName.textContent = file.name;
+                    uanFileSize.textContent = `File size: ${(file.size / 1024).toFixed(2)} KB`;
+                    uanUploadPreview.style.display = 'block';
+                }
+            });
+
+            uanCancelBtn.addEventListener('click', function() {
+                uanFileInput.value = '';
+                uanUploadPreview.style.display = 'none';
+            });
+
+            uanImportBtn.addEventListener('click', async function() {
+                if (uanFileInput.files.length === 0) {
+                    showNotification('Please select a file to import', 'warning');
+                    return;
+                }
+                
+                try {
+                    const file = uanFileInput.files[0];
+                    const fileExtension = file.name.split('.').pop().toLowerCase();
+                    
+                    if (!['csv', 'xlsx', 'xls'].includes(fileExtension)) {
+                        showNotification('Please select a valid file format (CSV, XLSX, XLS)', 'warning');
+                        return;
+                    }
+                    
+                    showNotification('Importing UAN customers...', 'info');
+                    
+                    // File read karein
+                    const fileContent = await readFileContent(file, fileExtension);
+                    
+                    // Data process karein aur Firebase mein save karein
+                    const importedCustomers = await processUANFileData(fileContent, fileExtension);
+                    
+                    // Local arrays update karein
+                    uanCustomers = [...uanCustomers, ...importedCustomers];
+                    
+                    // UI update karein
+                    updateDashboardCounts();
+                    loadUANCustomers();
+                    updateAnalytics();
+                    
+                    // Reset form
+                    uanFileInput.value = '';
+                    uanUploadPreview.style.display = 'none';
+                    
+                    showNotification(`${importedCustomers.length} UAN customers imported successfully!`, 'success');
+                    
+                } catch (error) {
+                    console.error('Error importing UAN customers:', error);
+                    showNotification('Error importing UAN customers: ' + error.message, 'warning');
+                }
+            });
+
+            // Aadhaar File Upload
+            aadhaarUploadArea.addEventListener('click', function() {
+                aadhaarFileInput.click();
+            });
+
+            aadhaarFileInput.addEventListener('change', function(e) {
+                if (this.files.length > 0) {
+                    const file = this.files[0];
+                    aadhaarFileName.textContent = file.name;
+                    aadhaarFileSize.textContent = `File size: ${(file.size / 1024).toFixed(2)} KB`;
+                    aadhaarUploadPreview.style.display = 'block';
+                }
+            });
+
+            aadhaarCancelBtn.addEventListener('click', function() {
+                aadhaarFileInput.value = '';
+                aadhaarUploadPreview.style.display = 'none';
+            });
+
+            aadhaarImportBtn.addEventListener('click', async function() {
+                if (aadhaarFileInput.files.length === 0) {
+                    showNotification('Please select a file to import', 'warning');
+                    return;
+                }
+                
+                try {
+                    const file = aadhaarFileInput.files[0];
+                    const fileExtension = file.name.split('.').pop().toLowerCase();
+                    
+                    if (!['csv', 'xlsx', 'xls'].includes(fileExtension)) {
+                        showNotification('Please select a valid file format (CSV, XLSX, XLS)', 'warning');
+                        return;
+                    }
+                    
+                    showNotification('Importing Aadhaar customers...', 'info');
+                    
+                    // File read karein
+                    const fileContent = await readFileContent(file, fileExtension);
+                    
+                    // Data process karein aur Firebase mein save karein
+                    const importedCustomers = await processAadhaarFileData(fileContent, fileExtension);
+                    
+                    // Local arrays update karein
+                    aadhaarCustomers = [...aadhaarCustomers, ...importedCustomers];
+                    
+                    // UI update karein
+                    updateDashboardCounts();
+                    loadAadhaarCustomers();
+                    updateAnalytics();
+                    
+                    // Reset form
+                    aadhaarFileInput.value = '';
+                    aadhaarUploadPreview.style.display = 'none';
+                    
+                    showNotification(`${importedCustomers.length} Aadhaar customers imported successfully!`, 'success');
+                    
+                } catch (error) {
+                    console.error('Error importing Aadhaar customers:', error);
+                    showNotification('Error importing Aadhaar customers: ' + error.message, 'warning');
+                }
+            });
+
+            // Drag and drop functionality
+            [uanUploadArea, aadhaarUploadArea].forEach(area => {
+                area.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    this.style.borderColor = 'var(--primary)';
+                    this.style.background = '#e7f0ff';
+                });
+
+                area.addEventListener('dragleave', function(e) {
+                    e.preventDefault();
+                    this.style.borderColor = '#dee2e6';
+                    this.style.background = '#f8f9fa';
+                });
+
+                area.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.style.borderColor = '#dee2e6';
+                    this.style.background = '#f8f9fa';
+                    
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        if (this.id === 'uan-upload-area') {
+                            uanFileInput.files = files;
+                            const event = new Event('change');
+                            uanFileInput.dispatchEvent(event);
+                        } else {
+                            aadhaarFileInput.files = files;
+                            const event = new Event('change');
+                            aadhaarFileInput.dispatchEvent(event);
+                        }
+                    }
+                });
+            });
+        }
+
+        // File content read karne ka function
+        function readFileContent(file, fileExtension) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    resolve(e.target.result);
+                };
+                
+                reader.onerror = function(e) {
+                    reject(new Error('File reading failed'));
+                };
+                
+                if (fileExtension === 'csv') {
+                    reader.readAsText(file);
+                } else {
+                    // Excel files ke liye basic text read karein
+                    reader.readAsText(file);
+                }
+            });
+        }
+
+        // UAN file data process karne ka function
+        async function processUANFileData(fileContent, fileExtension) {
+            const importedCustomers = [];
+            
+            if (fileExtension === 'csv') {
+                // CSV file process karein
+                const lines = fileContent.split('\n');
+                
+                for (let i = 1; i < lines.length; i++) { // Header skip karein
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const columns = line.split(',');
+                    if (columns.length >= 5) {
+                        const customerData = {
+                            name: columns[0]?.trim().toUpperCase() || '',
+                            fatherName: columns[1]?.trim().toUpperCase() || '',
+                            mobile: columns[2]?.trim() || '',
+                            uanNumber: columns[3]?.trim() || '',
+                            password: columns[4]?.trim() || ''
+                        };
+                        
+                        // Validate data
+                        if (customerData.name && customerData.uanNumber) {
+                            // Firebase mein save karein
+                            try {
+                                const customerId = await saveUANCustomerToFirebase(customerData);
+                                importedCustomers.push({
+                                    id: customerId,
+                                    ...customerData
+                                });
+                            } catch (error) {
+                                console.error('Error saving UAN customer:', error);
+                            }
+                        }
+                    }
+                }
+            }
+            // Excel files ke liye additional logic add kar sakte hain
+            
+            return importedCustomers;
+        }
+
+        // Aadhaar file data process karne ka function
+        async function processAadhaarFileData(fileContent, fileExtension) {
+            const importedCustomers = [];
+            
+            if (fileExtension === 'csv') {
+                // CSV file process karein
+                const lines = fileContent.split('\n');
+                
+                for (let i = 1; i < lines.length; i++) { // Header skip karein
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const columns = line.split(',');
+                    if (columns.length >= 5) {
+                        const customerData = {
+                            name: columns[0]?.trim().toUpperCase() || '',
+                            fatherName: columns[1]?.trim().toUpperCase() || '',
+                            aadhaarNumber: columns[2]?.trim().replace(/\s/g, '') || '',
+                            mobile: columns[3]?.trim() || '',
+                            bank: columns[4]?.trim() || ''
+                        };
+                        
+                        // Validate data
+                        if (customerData.name && customerData.aadhaarNumber) {
+                            // Firebase mein save karein
+                            try {
+                                const customerId = await saveAadhaarCustomerToFirebase(customerData);
+                                importedCustomers.push({
+                                    id: customerId,
+                                    ...customerData
+                                });
+                            } catch (error) {
+                                console.error('Error saving Aadhaar customer:', error);
+                            }
+                        }
+                    }
+                }
+            }
+            // Excel files ke liye additional logic add kar sakte hain
+            
+            return importedCustomers;
+        }
+
+        async function deleteAllUANCustomers() {
+            if (uanCustomers.length === 0) {
+                showNotification('No UAN customers to delete', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete all ${uanCustomers.length} UAN customers?`)) {
+                try {
+                    for (const customer of uanCustomers) {
+                        const recycleItem = {
+                            ...customer,
+                            type: 'UAN'
+                        };
+                        await saveToRecycleBinInFirebase(recycleItem);
+                        await deleteUANCustomerFromFirebase(customer.id);
+                    }
+                    
+                    uanCustomers = [];
+                    
+                    // Recycle bin reload karein
+                    await loadRecycleBinFromFirebase();
+                    
+                    loadUANCustomers();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    
+                    showNotification(`All UAN customers moved to recycle bin`, 'success');
+                } catch (error) {
+                    console.error('Error deleting all UAN customers:', error);
+                    showNotification('Error deleting customers', 'warning');
+                }
+            }
+        }
+
+        async function deleteAllAadhaarCustomers() {
+            if (aadhaarCustomers.length === 0) {
+                showNotification('No Aadhaar customers to delete', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete all ${aadhaarCustomers.length} Aadhaar customers?`)) {
+                try {
+                    for (const customer of aadhaarCustomers) {
+                        const recycleItem = {
+                            ...customer,
+                            type: 'Aadhaar'
+                        };
+                        await saveToRecycleBinInFirebase(recycleItem);
+                        await deleteAadhaarCustomerFromFirebase(customer.id);
+                    }
+                    
+                    aadhaarCustomers = [];
+                    
+                    // Recycle bin reload karein
+                    await loadRecycleBinFromFirebase();
+                    
+                    loadAadhaarCustomers();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    
+                    showNotification(`All Aadhaar customers moved to recycle bin`, 'success');
+                } catch (error) {
+                    console.error('Error deleting all Aadhaar customers:', error);
+                    showNotification('Error deleting customers', 'warning');
+                }
+            }
+        }
+
+        async function deleteSelectedUANCustomers() {
+            const selectedCheckboxes = document.querySelectorAll('#all-uan-customers .customer-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showNotification('Please select customers to delete', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete ${selectedCheckboxes.length} customer(s)?`)) {
+                try {
+                    const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+                    
+                    for (const id of selectedIds) {
+                        const customer = uanCustomers.find(c => c.id === id);
+                        if (customer) {
+                            const recycleItem = {
+                                ...customer,
+                                type: 'UAN'
+                            };
+                            await saveToRecycleBinInFirebase(recycleItem);
+                            await deleteUANCustomerFromFirebase(id);
+                        }
+                    }
+                    
+                    uanCustomers = uanCustomers.filter(customer => !selectedIds.includes(customer.id));
+                    
+                    // Recycle bin reload karein
+                    await loadRecycleBinFromFirebase();
+                    
+                    loadUANCustomers();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    toggleUANBulkActions();
+                    
+                    showNotification(`${selectedIds.length} customer(s) moved to recycle bin`, 'success');
+                } catch (error) {
+                    console.error('Error deleting selected UAN customers:', error);
+                    showNotification('Error deleting customers', 'warning');
+                }
+            }
+        }
+
+        async function deleteSelectedAadhaarCustomers() {
+            const selectedCheckboxes = document.querySelectorAll('#all-aadhaar-customers .customer-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showNotification('Please select customers to delete', 'warning');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete ${selectedCheckboxes.length} customer(s)?`)) {
+                try {
+                    const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+                    
+                    for (const id of selectedIds) {
+                        const customer = aadhaarCustomers.find(c => c.id === id);
+                        if (customer) {
+                            const recycleItem = {
+                                ...customer,
+                                type: 'Aadhaar'
+                            };
+                            await saveToRecycleBinInFirebase(recycleItem);
+                            await deleteAadhaarCustomerFromFirebase(id);
+                        }
+                    }
+                    
+                    aadhaarCustomers = aadhaarCustomers.filter(customer => !selectedIds.includes(customer.id));
+                    
+                    // Recycle bin reload karein
+                    await loadRecycleBinFromFirebase();
+                    
+                    loadAadhaarCustomers();
+                    updateDashboardCounts();
+                    updateAnalytics();
+                    toggleAadhaarBulkActions();
+                    
+                    showNotification(`${selectedIds.length} customer(s) moved to recycle bin`, 'success');
+                } catch (error) {
+                    console.error('Error deleting selected Aadhaar customers:', error);
+                    showNotification('Error deleting customers', 'warning');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
